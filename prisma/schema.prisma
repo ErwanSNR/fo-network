@@ -1,0 +1,232 @@
+// This is your Prisma schema file,
+// learn more about it in the docs: https://pris.ly/d/prisma-schema
+
+// Looking for ways to speed up your queries, or scale easily with your serverless or edge functions?
+// Try Prisma Accelerate: https://pris.ly/cli/accelerate-init
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "mysql"
+  url      = env("DATABASE_URL")
+}
+
+enum SiteType {
+  POP
+  ODC
+  ODP
+  BUILDING
+  OTHER
+}
+
+enum CableType {
+  AERIAL
+  UNDERGROUND
+}
+
+enum EndLabel {
+  A
+  B
+}
+
+enum CoreStatus {
+  FREE
+  USED
+  RESERVED
+  DAMAGED
+}
+
+enum SpliceType {
+  FUSION
+  MECHANICAL
+}
+
+enum Role {
+  ADMIN
+  EDITOR
+  VIEWER
+}
+
+model Site {
+  id        Int      @id @default(autoincrement())
+  name      String   @db.VarChar(150)
+  type      SiteType @default(BUILDING)
+  address   String?  @db.Text
+  latitude  Float?
+  longitude Float?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  clients   Client[]
+  closures  Closure[]
+  cableEnds CableEnd[]
+  circuitsA Circuit[]  @relation("CircuitSiteA")
+  circuitsB Circuit[]  @relation("CircuitSiteB")
+
+  @@map("sites")
+}
+
+model Client {
+  id        Int      @id @default(autoincrement())
+  siteId    Int      @map("site_id")
+  name      String   @db.VarChar(150)
+  status    String   @default("ACTIVE") @db.VarChar(30)
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  site     Site      @relation(fields: [siteId], references: [id])
+  circuits Circuit[]
+
+  @@map("clients")
+}
+
+model Cable {
+  id          Int       @id @default(autoincrement())
+  code        String    @unique @db.VarChar(50)
+  name        String    @db.VarChar(150)
+  cableType   CableType @default(UNDERGROUND) @map("cable_type")
+  tubeCount   Int       @map("tube_count")
+  coreCount   Int       @map("core_count")
+  lengthM     Int?      @map("length_m")
+  installedAt DateTime? @map("installed_at")
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+
+  ends  CableEnd[]
+  tubes Tube[]
+
+  @@map("cables")
+}
+
+model CableEnd {
+  id         Int      @id @default(autoincrement())
+  cableId    Int      @map("cable_id")
+  endLabel   EndLabel @map("end_label")
+  siteId     Int?     @map("site_id")
+  closureId  Int?     @map("closure_id")
+
+  cable   Cable    @relation(fields: [cableId], references: [id], onDelete: Cascade)
+  site    Site?    @relation(fields: [siteId], references: [id])
+  closure Closure? @relation(fields: [closureId], references: [id])
+
+  @@unique([cableId, endLabel])
+  @@map("cable_ends")
+}
+
+model Tube {
+  id           Int    @id @default(autoincrement())
+  cableId      Int    @map("cable_id")
+  tubeNumber   Int    @map("tube_number")
+  color        String @db.VarChar(30)
+  coreCapacity Int    @map("core_capacity")
+
+  cable Cable  @relation(fields: [cableId], references: [id], onDelete: Cascade)
+  cores Core[]
+
+  @@unique([cableId, tubeNumber])
+  @@map("tubes")
+}
+
+model Core {
+  id         Int        @id @default(autoincrement())
+  tubeId     Int        @map("tube_id")
+  coreNumber Int        @map("core_number")
+  color      String     @db.VarChar(30)
+  status     CoreStatus @default(FREE)
+
+  tube    Tube     @relation(fields: [tubeId], references: [id], onDelete: Cascade)
+  splicesA Splice[] @relation("SpliceCoreA")
+  splicesB Splice[] @relation("SpliceCoreB")
+
+  @@unique([tubeId, coreNumber])
+  @@map("cores")
+}
+
+model Closure {
+  id           Int      @id @default(autoincrement())
+  siteId       Int?     @map("site_id")
+  code         String   @unique @db.VarChar(50)
+  name         String   @db.VarChar(150)
+  closureType  String?  @map("closure_type") @db.VarChar(50)
+  latitude     Float?
+  longitude    Float?
+  locationNote String?  @map("location_note") @db.Text
+  createdAt    DateTime @default(now())
+  updatedAt    DateTime @updatedAt
+
+  site      Site?      @relation(fields: [siteId], references: [id])
+  cableEnds CableEnd[]
+  splices   Splice[]
+
+  @@map("closures")
+}
+
+model Splice {
+  id         Int        @id @default(autoincrement())
+  closureId  Int        @map("closure_id")
+  coreAId    Int        @map("core_a_id")
+  coreBId    Int        @map("core_b_id")
+  spliceType SpliceType @default(FUSION) @map("splice_type")
+  lossDb     Float?     @map("loss_db")
+  trayNo     Int?       @map("tray_no")
+  splicedAt  DateTime?  @map("spliced_at")
+  note       String?    @db.Text
+  createdAt  DateTime   @default(now())
+  updatedAt  DateTime   @updatedAt
+
+  closure Closure @relation(fields: [closureId], references: [id])
+  coreA   Core    @relation("SpliceCoreA", fields: [coreAId], references: [id])
+  coreB   Core    @relation("SpliceCoreB", fields: [coreBId], references: [id])
+
+  @@unique([closureId, coreAId])
+  @@unique([closureId, coreBId])
+  @@map("splices")
+}
+
+model Circuit {
+  id       Int      @id @default(autoincrement())
+  clientId Int?     @map("client_id")
+  siteAId  Int      @map("site_a_id")
+  siteBId  Int      @map("site_b_id")
+  name     String   @db.VarChar(150)
+  status   String   @default("ACTIVE") @db.VarChar(30)
+  note     String?  @db.Text
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  client Client? @relation(fields: [clientId], references: [id])
+  siteA  Site    @relation("CircuitSiteA", fields: [siteAId], references: [id])
+  siteB  Site    @relation("CircuitSiteB", fields: [siteBId], references: [id])
+
+  @@map("circuits")
+}
+
+model AppUser {
+  id           Int      @id @default(autoincrement())
+  name         String   @db.VarChar(100)
+  email        String   @unique @db.VarChar(150)
+  passwordHash String   @map("password_hash") @db.VarChar(255)
+  role         Role     @default(VIEWER)
+  createdAt    DateTime @default(now())
+
+  auditLogs AuditLog[]
+
+  @@map("app_users")
+}
+
+model AuditLog {
+  id         Int      @id @default(autoincrement())
+  userId     Int      @map("user_id")
+  entityType String   @map("entity_type") @db.VarChar(50)
+  entityId   Int      @map("entity_id")
+  action     String   @db.VarChar(20)
+  oldValue   Json?    @map("old_value")
+  newValue   Json?    @map("new_value")
+  createdAt  DateTime @default(now()) @map("created_at")
+
+  user AppUser @relation(fields: [userId], references: [id])
+
+  @@map("audit_logs")
+}
