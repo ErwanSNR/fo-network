@@ -96,3 +96,48 @@ Nest is an MIT-licensed open source project. It can grow thanks to the sponsors 
 ## License
 
 Nest is [MIT licensed](https://github.com/nestjs/nest/blob/master/LICENSE).
+
+
+# FO Network Management API
+
+Backend pemetaan dan tracing jaringan fiber optik (NestJS + Prisma + MySQL).
+
+## Menjalankan
+1. `npm install`
+2. Salin `.env` dan isi: `DATABASE_URL`, `JWT_SECRET`, `ADMIN_NAME`, `ADMIN_EMAIL`, `ADMIN_PASSWORD`
+3. `npx prisma migrate dev` lalu `npx prisma generate`
+4. (Opsional) `npm run seed` untuk data contoh
+5. `npm run start:dev`
+
+- API: `http://localhost:3000/api/v1`
+- Swagger: `http://localhost:3000/api/docs`
+- OpenAPI JSON: `http://localhost:3000/api/docs-json`
+
+## Akun
+- Admin pertama dibuat otomatis saat server pertama kali jalan, dari `ADMIN_EMAIL` dan `ADMIN_PASSWORD` di `.env`.
+- Role: `ADMIN` (semua + kelola user + audit log), `EDITOR` (ubah data jaringan), `VIEWER` (hanya lihat).
+- Tidak ada registrasi publik; akun dibuat admin lewat `POST /users`.
+- Seed membuat `editor@fonetwork.local` dan `viewer@fonetwork.local` (password `password123`), hanya untuk development.
+
+## Format response
+Sukses: `{ statusCode, success: true, message, data }`
+Error: `{ statusCode, success: false, message, errors, timestamp }`
+
+Autentikasi: header `Authorization: Bearer <access_token>` dari `POST /auth/login`.
+
+## Urutan input data
+1. Site (POP, gedung, dst) dan closure
+2. Kabel (`POST /cables`): tube dan core dibuat otomatis lengkap dengan warna
+3. Sambungan: `POST /splices` atau import massal `POST /splices/import` (CSV)
+4. Client dan circuit
+
+## Fitur utama
+- `GET /trace/sites?fromSiteId=&toSiteId=`: jalur antar dua site
+- `GET /trace/core/:coreId`: jalur satu core dari ujung ke ujung
+- `GET /trace/circuit/:circuitId`: jalur sebuah circuit
+- `GET /trace/impact?type=CABLE|CLOSURE|SITE&id=`: dampak gangguan
+- `GET /topology?mode=NETWORK|OBJECT`: node dan edge untuk visualisasi
+- `GET /audit-logs`: riwayat perubahan data (ADMIN)
+
+## Batasan saat ini
+Belum ada splitter/percabangan, kabel yang lewat closure tanpa diputus, dan perangkat aktif (OLT/switch). Seluruh jaringan dimuat ke memori tiap request trace; tambahkan cache kalau mulai lambat.

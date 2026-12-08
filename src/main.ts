@@ -17,14 +17,37 @@ async function bootstrap() {
   app.useGlobalInterceptors(new TransformInterceptor(app.get(Reflector)));
   app.useGlobalFilters(new HttpExceptionFilter());
 
-  const config = new DocumentBuilder()
+    const config = new DocumentBuilder()
     .setTitle('FO Network Management API')
-    .setDescription('API pemetaan dan tracing jaringan fiber optik')
+    .setDescription(
+      [
+        'API pemetaan dan tracing jaringan fiber optik.',
+        '',
+        '**Cara memakai:** jalankan `POST /auth/login`, salin `access_token`, klik tombol **Authorize** lalu tempel tokennya.',
+        '',
+        '**Hak akses:** `VIEWER` hanya melihat data. `EDITOR` bisa menambah, mengubah, dan menghapus data jaringan. `ADMIN` juga mengelola user dan melihat audit log.',
+        '',
+        'Dokumen OpenAPI (JSON) ada di `/api/docs-json`, bisa diimpor ke Postman atau dipakai untuk membuat client otomatis.',
+      ].join('\n'),
+    )
     .setVersion('1.0')
     .addBearerAuth()
+    .addTag('auth', 'Login dan profil')
+    .addTag('users', 'Manajemen akun (ADMIN)')
+    .addTag('sites', 'Titik lokasi: POP, ODC, ODP, gedung')
+    .addTag('clients', 'Pelanggan di tiap site')
+    .addTag('closures', 'Closure/sambungan di lapangan')
+    .addTag('cables', 'Kabel, tube, dan core')
+    .addTag('splices', 'Sambungan core di closure, termasuk import CSV')
+    .addTag('circuits', 'Layanan antara dua site')
+    .addTag('trace', 'Penelusuran jalur dan analisis dampak gangguan')
+    .addTag('topology', 'Data node dan edge untuk visualisasi')
+    .addTag('audit-logs', 'Riwayat perubahan data (ADMIN)')
     .build();
   const document = SwaggerModule.createDocument(app, config);
-  SwaggerModule.setup('api/docs', app, document);
+  SwaggerModule.setup('api/docs', app, document, {
+    swaggerOptions: { persistAuthorization: true },
+  });
 
   const port = process.env.PORT ?? 3000;
   await app.listen(port);

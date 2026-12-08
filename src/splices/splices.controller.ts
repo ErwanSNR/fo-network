@@ -14,7 +14,7 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiQuery, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiQuery, ApiTags,ApiOperation } from '@nestjs/swagger';
 import { SplicesService } from './splices.service';
 import { SplicesImportService } from './splices-import.service';
 import { CreateSpliceDto } from './dto/create-splice.dto';
@@ -73,6 +73,11 @@ export class SplicesController {
   })
   @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
   @ResponseMessage('Import splicing selesai')
+   @ApiOperation({
+    summary: 'Import splice dari CSV',
+    description:
+      'Kolom wajib: closure_code, cable_a, tube_a, core_a, cable_b, tube_b, core_b. Kolom opsional: splice_type, loss_db, tray_no, note. Semua baris divalidasi dulu: kalau ada satu yang salah, tidak ada yang disimpan. Pakai dryRun=true untuk hanya mengecek file.',
+  })
   importCsv(@UploadedFile() file: UploadedCsv | undefined, @Query('dryRun') dryRun?: string) {
     if (!file) throw new BadRequestException('File CSV wajib diunggah (nama field: file)');
     if (!file.originalname.toLowerCase().endsWith('.csv')) {

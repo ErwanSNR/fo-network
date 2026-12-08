@@ -13,6 +13,7 @@ import { SplicesModule } from './splices/splices.module';
 import { TraceModule } from './trace/trace.module';
 import { CircuitsModule } from './circuits/circuits.module';
 import { TopologyModule } from './topology/topology.module';
+import { AuditModule } from './audit/audit.module';
 
 
 @Module({
@@ -31,7 +32,10 @@ import { TopologyModule } from './topology/topology.module';
     TraceModule, 
     TraceModule, 
     CircuitsModule, 
-    TopologyModule
+    TopologyModule, 
+    CircuitsModule, 
+    TopologyModule, 
+    AuditModule
   ],
   controllers: [AppController],
   providers: [AppService],
