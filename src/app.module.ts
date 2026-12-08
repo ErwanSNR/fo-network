@@ -10,6 +10,10 @@ import { ClientsModule } from './clients/clients.module';
 import { ClosuresModule } from './closures/closures.module';
 import { CablesModule } from './cables/cables.module';
 import { SplicesModule } from './splices/splices.module';
+import { TraceModule } from './trace/trace.module';
+import { CircuitsModule } from './circuits/circuits.module';
+import { TopologyModule } from './topology/topology.module';
+
 
 @Module({
   imports: [
@@ -22,7 +26,12 @@ import { SplicesModule } from './splices/splices.module';
     ClosuresModule,
     CablesModule,
     CablesModule,
-    SplicesModule
+    SplicesModule, 
+    SplicesModule, 
+    TraceModule, 
+    TraceModule, 
+    CircuitsModule, 
+    TopologyModule
   ],
   controllers: [AppController],
   providers: [AppService],
