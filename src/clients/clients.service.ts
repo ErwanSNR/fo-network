@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateClientDto } from './dto/create-client.dto';
 import { UpdateClientDto } from './dto/update-client.dto';
@@ -9,7 +13,8 @@ export class ClientsService {
 
   private async ensureSite(siteId: number) {
     const site = await this.prisma.site.findUnique({ where: { id: siteId } });
-    if (!site) throw new NotFoundException(`Site dengan ID ${siteId} tidak ditemukan`);
+    if (!site)
+      throw new NotFoundException(`Site dengan ID ${siteId} tidak ditemukan`);
   }
 
   findAll(siteId?: string, search?: string) {
@@ -32,7 +37,8 @@ export class ClientsService {
       where: { id },
       include: { site: true, circuits: true },
     });
-    if (!client) throw new NotFoundException(`Client dengan ID ${id} tidak ditemukan`);
+    if (!client)
+      throw new NotFoundException(`Client dengan ID ${id} tidak ditemukan`);
     return client;
   }
 

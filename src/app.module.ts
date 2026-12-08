@@ -22,7 +22,7 @@ import { SplicesModule } from './splices/splices.module';
     ClosuresModule,
     CablesModule,
     CablesModule,
-    SplicesModule
+    SplicesModule,
   ],
   controllers: [AppController],
   providers: [AppService],

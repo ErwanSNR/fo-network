@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateCableDto, CableEndDto } from './dto/create-cable.dto';
 import { UpdateCableDto } from './dto/update-cable.dto';
@@ -19,15 +23,26 @@ export class CablesService {
     const hasSite = end.siteId !== undefined;
     const hasClosure = end.closureId !== undefined;
     if (hasSite === hasClosure) {
-      throw new BadRequestException(`Ujung ${label} harus diisi salah satu: siteId atau closureId`);
+      throw new BadRequestException(
+        `Ujung ${label} harus diisi salah satu: siteId atau closureId`,
+      );
     }
     if (end.siteId !== undefined) {
-      const site = await this.prisma.site.findUnique({ where: { id: end.siteId } });
-      if (!site) throw new NotFoundException(`Ujung ${label}: site ID ${end.siteId} tidak ditemukan`);
+      const site = await this.prisma.site.findUnique({
+        where: { id: end.siteId },
+      });
+      if (!site)
+        throw new NotFoundException(
+          `Ujung ${label}: site ID ${end.siteId} tidak ditemukan`,
+        );
     } else if (end.closureId !== undefined) {
-      const closure = await this.prisma.closure.findUnique({ where: { id: end.closureId } });
+      const closure = await this.prisma.closure.findUnique({
+        where: { id: end.closureId },
+      });
       if (!closure) {
-        throw new NotFoundException(`Ujung ${label}: closure ID ${end.closureId} tidak ditemukan`);
+        throw new NotFoundException(
+          `Ujung ${label}: closure ID ${end.closureId} tidak ditemukan`,
+        );
       }
     }
   }
@@ -35,7 +50,12 @@ export class CablesService {
   findAll(search?: string) {
     return this.prisma.cable.findMany({
       where: search
-        ? { OR: [{ code: { contains: search } }, { name: { contains: search } }] }
+        ? {
+            OR: [
+              { code: { contains: search } },
+              { name: { contains: search } },
+            ],
+          }
         : {},
       include: { ends: { include: END_INCLUDE, orderBy: { endLabel: 'asc' } } },
       orderBy: { code: 'asc' },
@@ -53,7 +73,8 @@ export class CablesService {
         },
       },
     });
-    if (!cable) throw new NotFoundException(`Kabel dengan ID ${id} tidak ditemukan`);
+    if (!cable)
+      throw new NotFoundException(`Kabel dengan ID ${id} tidak ditemukan`);
     return cable;
   }
 
@@ -72,8 +93,16 @@ export class CablesService {
         installedAt: dto.installedAt ? new Date(dto.installedAt) : undefined,
         ends: {
           create: [
-            { endLabel: 'A', siteId: dto.endA.siteId, closureId: dto.endA.closureId },
-            { endLabel: 'B', siteId: dto.endB.siteId, closureId: dto.endB.closureId },
+            {
+              endLabel: 'A',
+              siteId: dto.endA.siteId,
+              closureId: dto.endA.closureId,
+            },
+            {
+              endLabel: 'B',
+              siteId: dto.endB.siteId,
+              closureId: dto.endB.closureId,
+            },
           ],
         },
         // Tube dan core dibuat otomatis, semuanya dalam satu transaksi
@@ -132,13 +161,19 @@ export class CablesService {
       if (dto.endA) {
         await tx.cableEnd.update({
           where: { cableId_endLabel: { cableId: id, endLabel: 'A' } },
-          data: { siteId: dto.endA.siteId ?? null, closureId: dto.endA.closureId ?? null },
+          data: {
+            siteId: dto.endA.siteId ?? null,
+            closureId: dto.endA.closureId ?? null,
+          },
         });
       }
       if (dto.endB) {
         await tx.cableEnd.update({
           where: { cableId_endLabel: { cableId: id, endLabel: 'B' } },
-          data: { siteId: dto.endB.siteId ?? null, closureId: dto.endB.closureId ?? null },
+          data: {
+            siteId: dto.endB.siteId ?? null,
+            closureId: dto.endB.closureId ?? null,
+          },
         });
       }
     });
@@ -155,7 +190,11 @@ export class CablesService {
 
   async updateCoreStatus(coreId: number, dto: UpdateCoreStatusDto) {
     const core = await this.prisma.core.findUnique({ where: { id: coreId } });
-    if (!core) throw new NotFoundException(`Core dengan ID ${coreId} tidak ditemukan`);
-    return this.prisma.core.update({ where: { id: coreId }, data: { status: dto.status } });
+    if (!core)
+      throw new NotFoundException(`Core dengan ID ${coreId} tidak ditemukan`);
+    return this.prisma.core.update({
+      where: { id: coreId },
+      data: { status: dto.status },
+    });
   }
 }

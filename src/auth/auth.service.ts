@@ -1,4 +1,8 @@
-import { Injectable, NotFoundException, UnauthorizedException } from '@nestjs/common';
+import {
+  Injectable,
+  NotFoundException,
+  UnauthorizedException,
+} from '@nestjs/common';
 import { JwtService } from '@nestjs/jwt';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -16,7 +20,8 @@ export class AuthService {
       where: { email: dto.email },
     });
 
-    const valid = user && (await bcrypt.compare(dto.password, user.passwordHash));
+    const valid =
+      user && (await bcrypt.compare(dto.password, user.passwordHash));
     if (!user || !valid) {
       throw new UnauthorizedException('Email atau password salah');
     }
@@ -28,7 +33,12 @@ export class AuthService {
     });
 
     return {
-      user: { id: user.id, name: user.name, email: user.email, role: user.role },
+      user: {
+        id: user.id,
+        name: user.name,
+        email: user.email,
+        role: user.role,
+      },
       access_token,
     };
   }
@@ -36,7 +46,13 @@ export class AuthService {
   async me(userId: number) {
     const user = await this.prisma.appUser.findUnique({
       where: { id: userId },
-      select: { id: true, name: true, email: true, role: true, createdAt: true },
+      select: {
+        id: true,
+        name: true,
+        email: true,
+        role: true,
+        createdAt: true,
+      },
     });
     if (!user) throw new NotFoundException('User tidak ditemukan');
     return user;

@@ -1,4 +1,8 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { SiteType } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSiteDto } from './dto/create-site.dto';
@@ -35,7 +39,8 @@ export class SitesService {
         },
       },
     });
-    if (!site) throw new NotFoundException(`Site dengan ID ${id} tidak ditemukan`);
+    if (!site)
+      throw new NotFoundException(`Site dengan ID ${id} tidak ditemukan`);
     return site;
   }
 

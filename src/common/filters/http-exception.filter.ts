@@ -27,7 +27,7 @@ export class HttpExceptionFilter implements ExceptionFilter {
       if (typeof res === 'string') {
         message = res;
       } else if (typeof res === 'object' && res !== null) {
-         const r = res as { message?: string | string[]; errors?: unknown };
+        const r = res as { message?: string | string[]; errors?: unknown };
         if (Array.isArray(r.message)) {
           message = 'Validasi input gagal';
           errors = r.message;
