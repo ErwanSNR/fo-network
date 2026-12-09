@@ -1,5 +1,5 @@
-import { ClosureInventoryPage } from "@/features/inventory/object-inventory";
+import LiveClosuresPage from "@/features/inventory/live-closures-page";
 
 export default function Page() {
-  return <ClosureInventoryPage />;
+  return <LiveClosuresPage />;
 }

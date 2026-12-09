@@ -1,5 +1,5 @@
-import { ClientInventoryPage } from "@/features/inventory/object-inventory";
+import LiveClientsPage from "@/features/inventory/live-clients-page";
 
 export default function Page() {
-  return <ClientInventoryPage />;
+  return <LiveClientsPage />;
 }

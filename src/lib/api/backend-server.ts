@@ -12,7 +12,7 @@ export const backendSessionCookie = "datacore_backend_session";
 interface BackendRequestOptions {
   requestId: string;
   accessToken?: string;
-  method?: "GET" | "POST";
+  method?: "GET" | "POST" | "PATCH" | "DELETE";
   body?: string;
   unauthorizedMessage?: string;
   baseUrl?: string;
@@ -23,7 +23,7 @@ function configurationError(): ApiError {
   return new ApiError(
     503,
     "SERVICE_UNAVAILABLE",
-    "The backend API is not configured.",
+    "BACKEND_API_URL is missing or invalid. Configure the Next.js server with the Nest API base URL ending in /api/v1.",
   );
 }
 
@@ -48,6 +48,13 @@ export function createBackendUrl(
     base.password ||
     base.search ||
     base.hash
+  ) {
+    throw configurationError();
+  }
+
+  if (
+    !/(^|\/)api\/v1\/?$/.test(base.pathname) ||
+    /\/api\/v1\/api\/v1\/?$/.test(base.pathname)
   ) {
     throw configurationError();
   }
@@ -130,6 +137,9 @@ export async function requestBackendData<T extends z.ZodType>(
   dataSchema: T,
   options: BackendRequestOptions,
 ): Promise<z.output<T>> {
+  const method = options.method ?? "GET";
+  const requestUrl = createBackendUrl(path, options.baseUrl);
+  const endpoint = requestUrl.pathname;
   const headers = new Headers({
     accept: "application/json",
     "x-request-id": options.requestId,
@@ -144,9 +154,9 @@ export async function requestBackendData<T extends z.ZodType>(
   let response: Response;
   try {
     response = await (options.fetcher ?? fetch)(
-      createBackendUrl(path, options.baseUrl),
+      requestUrl,
       {
-        method: options.method ?? "GET",
+        method,
         headers,
         body: options.body,
         cache: "no-store",
@@ -157,7 +167,7 @@ export async function requestBackendData<T extends z.ZodType>(
       throw new ApiError(
         503,
         "SERVICE_UNAVAILABLE",
-        "The backend service could not be reached.",
+        `Backend request ${method} ${endpoint} failed before receiving an HTTP response. Check that Nest is running and BACKEND_API_URL points to it.`,
       );
     }
     throw error;
@@ -171,17 +181,27 @@ export async function requestBackendData<T extends z.ZodType>(
       throw new ApiError(
         502,
         "UPSTREAM_ERROR",
-        "The backend returned an invalid response.",
+        `Backend request ${method} ${endpoint} returned invalid JSON (HTTP ${response.status}).`,
       );
     }
     throw error;
   }
 
   if (!response.ok) {
-    throw mapBackendError(
+    const mapped = mapBackendError(
       response.status,
       payload,
       options.unauthorizedMessage,
+    );
+    const safeMessage =
+      response.status >= 500
+        ? `Backend request ${method} ${endpoint} failed with HTTP ${response.status}. Check Nest startup, database configuration, and backend logs.`
+        : `${mapped.message} (${method} ${endpoint}, HTTP ${response.status})`;
+    throw new ApiError(
+      mapped.status,
+      mapped.code,
+      safeMessage,
+      mapped.details,
     );
   }
 
@@ -190,7 +210,7 @@ export async function requestBackendData<T extends z.ZodType>(
     throw new ApiError(
       502,
       "UPSTREAM_ERROR",
-      "The backend returned data in an unexpected format.",
+      `Backend request ${method} ${endpoint} returned an unexpected response envelope (HTTP ${response.status}).`,
     );
   }
 
@@ -199,7 +219,7 @@ export async function requestBackendData<T extends z.ZodType>(
     throw new ApiError(
       502,
       "UPSTREAM_ERROR",
-      "The backend returned data in an unexpected format.",
+      `Backend request ${method} ${endpoint} returned data that did not match the expected contract (HTTP ${response.status}).`,
     );
   }
 

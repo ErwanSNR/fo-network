@@ -1,16 +1,20 @@
 "use client";
 
 import Link from "next/link";
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, type FormEvent } from "react";
 import { ApiError, toApiError } from "@/lib/api/errors";
 import {
+  createCable,
   getCableDetail,
   getCables,
-  logout,
+  getClosures,
+  getSites,
 } from "@/lib/api/client";
 import type {
   BackendCable,
   BackendCableDetail,
+  BackendClosure,
+  BackendSite,
 } from "@/lib/api/backend-contract";
 import {
   formatCableEnd,
@@ -62,6 +66,22 @@ function lengthLabel(lengthM: number | null): string {
 }
 
 export default function CableInventoryPage() {
+  const [sites, setSites] = useState<BackendSite[]>([]);
+  const [closures, setClosures] = useState<BackendClosure[]>([]);
+  const [createOpen, setCreateOpen] = useState(false);
+  const [createError, setCreateError] = useState<ApiError | null>(null);
+  const [createSuccess, setCreateSuccess] = useState("");
+  const [creating, setCreating] = useState(false);
+  const [cableCode, setCableCode] = useState("");
+  const [cableName, setCableName] = useState("");
+  const [cableType, setCableType] = useState("UNDERGROUND");
+  const [tubeCount, setTubeCount] = useState("1");
+  const [coresPerTube, setCoresPerTube] = useState("12");
+  const [lengthM, setLengthM] = useState("");
+  const [endAType, setEndAType] = useState("site");
+  const [endAId, setEndAId] = useState("");
+  const [endBType, setEndBType] = useState("site");
+  const [endBId, setEndBId] = useState("");
   const [items, setItems] = useState<BackendCable[]>([]);
   const [search, setSearch] = useState("");
   const [settledSearch, setSettledSearch] = useState("");
@@ -79,8 +99,6 @@ export default function CableInventoryPage() {
   const [detailError, setDetailError] = useState<ApiError | null>(null);
   const [listAttempt, setListAttempt] = useState(0);
   const [detailAttempt, setDetailAttempt] = useState(0);
-  const [logoutError, setLogoutError] = useState<ApiError | null>(null);
-  const [loggingOut, setLoggingOut] = useState(false);
   const listController = useRef<AbortController | null>(null);
   const detailController = useRef<AbortController | null>(null);
 
@@ -91,6 +109,15 @@ export default function CableInventoryPage() {
     );
     return () => window.clearTimeout(timer);
   }, [search]);
+
+  useEffect(() => {
+    Promise.all([getSites(), getClosures()])
+      .then(([liveSites, liveClosures]) => {
+        setSites(liveSites);
+        setClosures(liveClosures);
+      })
+      .catch((caught) => setCreateError(toApiError(caught)));
+  }, []);
 
   useEffect(() => {
     const controller = new AbortController();
@@ -185,29 +212,36 @@ export default function CableInventoryPage() {
     setDetailAttempt((attempt) => attempt + 1);
   }
 
-  async function signOut() {
-    setLoggingOut(true);
-    setLogoutError(null);
-    listController.current?.abort();
-    detailController.current?.abort();
-    setLoading(false);
+  async function submitCable(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!endAId || !endBId) {
+      setCreateError(new ApiError(400, "VALIDATION_ERROR", "Both cable endpoints must reference a site or closure."));
+      return;
+    }
+    setCreating(true);
+    setCreateError(null);
+    setCreateSuccess("");
     try {
-      await logout();
-      setAuthenticated(false);
-      setItems([]);
-      closeDetails();
-      setListError(
-        new ApiError(401, "UNAUTHORIZED", "Sign in to view cable inventory."),
-      );
-    } catch (error) {
-      setLogoutError(toApiError(error));
+      await createCable({
+        code: cableCode.trim(),
+        name: cableName.trim(),
+        cableType,
+        tubeCount: Number(tubeCount),
+        coresPerTube: Number(coresPerTube),
+        ...(lengthM.trim() ? { lengthM: Number(lengthM) } : {}),
+        endA: endAType === "site" ? { siteId: Number(endAId) } : { closureId: Number(endAId) },
+        endB: endBType === "site" ? { siteId: Number(endBId) } : { closureId: Number(endBId) },
+      });
+      setCreateSuccess("Cable, tubes and cores created and saved by the backend.");
+      setCableCode("");
+      setCableName("");
+      setLengthM("");
+      setCreateOpen(false);
       setListAttempt((attempt) => attempt + 1);
-      if (selectedId !== null) {
-        setDetailLoading(true);
-        setDetailAttempt((attempt) => attempt + 1);
-      }
+    } catch (caught) {
+      setCreateError(toApiError(caught));
     } finally {
-      setLoggingOut(false);
+      setCreating(false);
     }
   }
 
@@ -234,18 +268,19 @@ export default function CableInventoryPage() {
       <PageHeading
         eyebrow="NETWORK INFRASTRUCTURE"
         title="Cable inventory"
-        description="Read-only cable records from the FO Network backend."
+        description="Create and review cable records from the FO Network backend."
         action={
-          authenticated ? (
-            <button
-              className="button button-secondary"
-              type="button"
-              onClick={signOut}
-              disabled={loggingOut}
-            >
-              {loggingOut ? "Signing out…" : "Sign out"}
-            </button>
-          ) : undefined
+          <>
+            {authenticated && (
+              <button
+                className="button button-secondary"
+                type="button"
+                onClick={() => setCreateOpen((open) => !open)}
+              >
+                {createOpen ? "Close form" : "+ Create cable"}
+              </button>
+            )}
+          </>
         }
       />
       <div className="demo-notice" role="note">
@@ -256,7 +291,26 @@ export default function CableInventoryPage() {
           them.
         </span>
       </div>
-      {logoutError && <CableError error={logoutError} />}
+      {createSuccess && <div className="inline-success" role="status"><span>{createSuccess}</span><button type="button" aria-label="Dismiss" onClick={() => setCreateSuccess("")}>×</button></div>}
+      {createError && <div className="inline-error" role="alert"><div><strong>Cable form error</strong><p>{createError.message}</p></div></div>}
+      {createOpen && (
+        <section className="panel" style={{ padding: 16 }}>
+          <div className="section-heading"><div><h2>New cable</h2><p>The backend creates tubes and cores automatically.</p></div></div>
+          <form className="form-grid" onSubmit={submitCable}>
+            <label className="form-field"><span>Cable code *</span><input required value={cableCode} onChange={(event) => setCableCode(event.target.value)} placeholder="KBL-001" /></label>
+            <label className="form-field"><span>Cable name *</span><input required value={cableName} onChange={(event) => setCableName(event.target.value)} placeholder="Cable name" /></label>
+            <label className="form-field"><span>Cable type *</span><select value={cableType} onChange={(event) => setCableType(event.target.value)}><option value="UNDERGROUND">UNDERGROUND</option><option value="AERIAL">AERIAL</option></select></label>
+            <label className="form-field"><span>Tube count *</span><input required min="1" max="48" type="number" value={tubeCount} onChange={(event) => setTubeCount(event.target.value)} /></label>
+            <label className="form-field"><span>Cores per tube *</span><input required min="1" max="24" type="number" value={coresPerTube} onChange={(event) => setCoresPerTube(event.target.value)} /></label>
+            <label className="form-field"><span>Length (m)</span><input min="0" type="number" value={lengthM} onChange={(event) => setLengthM(event.target.value)} placeholder="Optional" /></label>
+            <label className="form-field"><span>End A type *</span><select value={endAType} onChange={(event) => { setEndAType(event.target.value); setEndAId(""); }}><option value="site">Site</option><option value="closure">Closure</option></select></label>
+            <label className="form-field"><span>End A reference *</span><select required value={endAId} onChange={(event) => setEndAId(event.target.value)}><option value="">Select {endAType}</option>{endAType === "site" ? sites.map((site) => <option key={site.id} value={site.id}>{site.name} (ID {site.id})</option>) : closures.map((closure) => <option key={closure.id} value={closure.id}>{closure.code} · {closure.name}</option>)}</select></label>
+            <label className="form-field"><span>End B type *</span><select value={endBType} onChange={(event) => { setEndBType(event.target.value); setEndBId(""); }}><option value="site">Site</option><option value="closure">Closure</option></select></label>
+            <label className="form-field"><span>End B reference *</span><select required value={endBId} onChange={(event) => setEndBId(event.target.value)}><option value="">Select {endBType}</option>{endBType === "site" ? sites.map((site) => <option key={site.id} value={site.id}>{site.name} (ID {site.id})</option>) : closures.map((closure) => <option key={closure.id} value={closure.id}>{closure.code} · {closure.name}</option>)}</select></label>
+            <div className="form-actions form-span"><button className="button button-secondary" type="button" onClick={() => setCreateOpen(false)}>Cancel</button><button className="button button-primary" type="submit" disabled={creating}>{creating ? "Saving…" : "Create cable"}</button></div>
+          </form>
+        </section>
+      )}
       <section className="panel inventory-panel">
         <div className="inventory-toolbar">
           <div>
@@ -345,8 +399,8 @@ export default function CableInventoryPage() {
           </div>
         )}
         <div className="table-footnote">
-          Read-only API integration. Cable, tube and core records are not created,
-          edited or deleted from this page.
+          Live API integration. Cable creation is confirmed only after the backend
+          response; tube and core records are generated by the backend.
         </div>
       </section>
 

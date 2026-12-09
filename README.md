@@ -17,13 +17,13 @@ npm run dev
 
 Open [http://localhost:3000](http://localhost:3000).
 
-The demonstration UI does not require an `.env` file or database connection. All displayed network records are local fixtures.
+Several inventory, tracing, and topology views now use the NestJS API; dashboard/settings and other unintegrated areas may still show demonstration data. API-backed views do not fall back to fixtures when requests fail.
 
 ## NestJS backend
 
-The separate NestJS application is under `apps/backend/`; it has its own `package.json`, lockfile, dependencies, and MySQL Prisma schema. Its API is not yet connected to the frontend, which continues to use mock data.
+The separate NestJS application is under `apps/backend/`; it has its own `package.json`, lockfile, dependencies, and MySQL Prisma schema. Its API uses the `/api/v1` prefix. The Next.js server requires `BACKEND_API_URL` to point to that base URL; for the local port setup below, use `http://localhost:3001/api/v1`.
 
-From `apps/backend/`, install the locked dependencies with `npm ci`, configure an authorized development MySQL `DATABASE_URL` and `JWT_SECRET` through a protected local environment, then run:
+From `apps/backend/`, install the locked dependencies with `npm ci`, configure an authorized local development MySQL `DATABASE_URL` and `JWT_SECRET` through a protected local environment, then run:
 
 ```powershell
 $env:PORT = "3001"
@@ -31,6 +31,8 @@ npm run start:dev
 ```
 
 Port 3001 avoids the frontend's default port 3000. No backend dependencies or database migrations are run as part of the frontend setup.
+
+The backend connects to MySQL during startup and requires `JWT_SECRET`; it will not serve API requests without its required configuration. The root Prisma scaffold uses PostgreSQL and also names its connection variable `DATABASE_URL`. Do not reuse the root PostgreSQL example for the backend or point either application at production. Login is required; API-backed requests use the HttpOnly session cookie to forward a bearer token.
 
 ## Database tooling
 

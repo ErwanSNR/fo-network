@@ -1,91 +1,165 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { FormEvent, useEffect, useState } from "react";
 import Link from "next/link";
-import { cables, clientCoreConnections, clients, coreConnections, cores } from "@/mocks/network";
-import type { AllocationStatus } from "@/types/frontend";
-import { DemoNotice, EmptyState, PageHeading, SearchBox, StatusPill } from "@/components/ui";
+import { ApiError, toApiError } from "@/lib/api/errors";
+import {
+  createSplice,
+  getClosureCores,
+  getClosures,
+  getSplices,
+} from "@/lib/api/client";
+import type { BackendClosure, BackendSplice } from "@/lib/api/backend-contract";
+import { EmptyState, PageHeading } from "@/components/ui";
+
+type ClosureCore = {
+  id: number;
+  coreNumber: number;
+  color: string;
+  status: "FREE" | "USED" | "RESERVED" | "DAMAGED";
+  spliceId: number | null;
+};
+type ClosureCoreData = {
+  closure: { id: number; code: string; name: string };
+  cables: Array<{
+    endLabel: "A" | "B";
+    cable: { id: number; code: string; name: string };
+    tubes: Array<{ tubeNumber: number; color: string; cores: ClosureCore[] }>;
+  }>;
+};
 
 export default function ConnectionsPage() {
-  const [cableFilter, setCableFilter] = useState("All cables");
-  const [allocationFilter, setAllocationFilter] = useState("All allocations");
-  const [query, setQuery] = useState("");
-  const [selectedCore, setSelectedCore] = useState<string | null>(null);
-  const selectedCorePanelRef = useRef<HTMLElement | null>(null);
-  const visibleCores = useMemo(() => cores.filter((core) => {
-    const cable = cables.find((item) => item.id === core.cableId);
-    const matchesText = !query.trim() || [core.id, core.cableId, cable?.name ?? "", String(core.tubeNumber), String(core.coreNumber)].some((value) => value.toLowerCase().includes(query.trim().toLowerCase()));
-    return matchesText && (cableFilter === "All cables" || core.cableId === cableFilter) && (allocationFilter === "All allocations" || core.allocationStatus === allocationFilter);
-  }), [allocationFilter, cableFilter, query]);
-  const selected = cores.find((core) => core.id === selectedCore);
-  useEffect(() => {
-    if (selected) {
-      selectedCorePanelRef.current?.scrollIntoView({ behavior: "smooth", block: "nearest" });
+  const [closures, setClosures] = useState<BackendClosure[]>([]);
+  const [splices, setSplices] = useState<BackendSplice[]>([]);
+  const [closureId, setClosureId] = useState("");
+  const [coreAId, setCoreAId] = useState("");
+  const [coreBId, setCoreBId] = useState("");
+  const [spliceType, setSpliceType] = useState("FUSION");
+  const [lossDb, setLossDb] = useState("");
+  const [trayNo, setTrayNo] = useState("");
+  const [note, setNote] = useState("");
+  const [closureCoreData, setClosureCoreData] = useState<ClosureCoreData | null>(null);
+  const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState<ApiError | null>(null);
+  const [success, setSuccess] = useState("");
+
+  async function refreshSplices(selectedClosureId?: number) {
+    setLoading(true);
+    setError(null);
+    try {
+      setSplices(await getSplices(selectedClosureId));
+    } catch (caught) {
+      setError(toApiError(caught));
+    } finally {
+      setLoading(false);
     }
-  }, [selected, selectedCore]);
-  const relatedSplices = selected ? coreConnections.filter((item) => item.fromCoreId === selected.id || item.toCoreId === selected.id) : [];
-  const relatedClients = selected ? clientCoreConnections.filter((item) => item.coreId === selected.id) : [];
-  const allocations: AllocationStatus[] = ["Available", "Used", "Reserved"];
+  }
+
+  useEffect(() => {
+    Promise.all([getClosures(), getSplices()])
+      .then(([liveClosures, liveSplices]) => {
+        setClosures(liveClosures);
+        setSplices(liveSplices);
+      })
+      .catch((caught) => setError(toApiError(caught)))
+      .finally(() => setLoading(false));
+  }, []);
+
+  async function selectClosure(value: string) {
+    setClosureId(value);
+    setCoreAId("");
+    setCoreBId("");
+    setClosureCoreData(null);
+    if (!value) {
+      await refreshSplices();
+      return;
+    }
+    const id = Number(value);
+    setLoading(true);
+    setError(null);
+    try {
+      const [cores, liveSplices] = await Promise.all([
+        getClosureCores(id),
+        getSplices(id),
+      ]);
+      setClosureCoreData(cores as ClosureCoreData);
+      setSplices(liveSplices);
+    } catch (caught) {
+      setError(toApiError(caught));
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function submit(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!closureId || !coreAId || !coreBId) {
+      setError(new ApiError(400, "VALIDATION_ERROR", "Closure and both core IDs are required."));
+      return;
+    }
+    setSubmitting(true);
+    setError(null);
+    setSuccess("");
+    try {
+      await createSplice({
+        closureId: Number(closureId),
+        coreAId: Number(coreAId),
+        coreBId: Number(coreBId),
+        spliceType,
+        ...(lossDb ? { lossDb: Number(lossDb) } : {}),
+        ...(trayNo ? { trayNo: Number(trayNo) } : {}),
+        ...(note.trim() ? { note: note.trim() } : {}),
+      });
+      setCoreAId("");
+      setCoreBId("");
+      setLossDb("");
+      setTrayNo("");
+      setNote("");
+      setSuccess("Splice created and saved by the backend.");
+      await selectClosure(closureId);
+    } catch (caught) {
+      setError(toApiError(caught));
+    } finally {
+      setSubmitting(false);
+    }
+  }
+
+  const availableCores = closureCoreData?.cables.flatMap((cable) =>
+    cable.tubes.flatMap((tube) =>
+      tube.cores.map((core) => ({
+        ...core,
+        cable,
+        tubeNumber: tube.tubeNumber,
+        tubeColor: tube.color,
+      })),
+    ),
+  ) ?? [];
 
   return (
     <div className="page-stack">
-      <PageHeading eyebrow="NETWORK INFRASTRUCTURE" title="Core connections" description="Explore cable, tube and core records alongside explicitly documented relationships." action={<Link className="button button-secondary" href="/trace">Open tracing</Link>} />
-      <DemoNotice />
-      <div className="connection-summary"><div><span>Allocation status</span><div>{allocations.map((status) => <StatusPill key={status} status={status} />)}</div></div><div><span>Operational status</span><div><StatusPill status="Normal" /><StatusPill status="Disrupted" /><StatusPill status="Unknown" /></div></div><div><span>Verification status</span><div><StatusPill status="Verified" /><StatusPill status="Unverified" /></div></div></div>
+      <PageHeading eyebrow="NETWORK INFRASTRUCTURE" title="Core connections" description="Create and review live splice relationships." action={<Link className="button button-secondary" href="/trace">Open tracing</Link>} />
+      {error && <div className="inline-error" role="alert"><div><strong>Live API error</strong><p>{error.message}</p></div><button type="button" onClick={() => closureId ? void selectClosure(closureId) : void refreshSplices()}>Retry</button></div>}
+      {success && <div className="inline-success" role="status"><span>{success}</span><button type="button" aria-label="Dismiss" onClick={() => setSuccess("")}>×</button></div>}
+      <section className="panel" style={{ padding: 16 }}>
+        <div className="section-heading"><div><h2>New splice</h2><p>Both cores must terminate at the selected closure.</p></div></div>
+        <form className="form-grid" onSubmit={submit}>
+          <label className="form-field form-span"><span>Closure *</span><select required value={closureId} onChange={(event) => void selectClosure(event.target.value)}><option value="">Select closure</option>{closures.map((closure) => <option key={closure.id} value={closure.id}>{closure.code} · {closure.name}</option>)}</select></label>
+          <label className="form-field"><span>Core A *</span><select required value={coreAId} onChange={(event) => setCoreAId(event.target.value)} disabled={!closureId}><option value="">Select core A</option>{availableCores.filter((core) => core.status !== "DAMAGED" && core.spliceId === null).map((core) => <option key={core.id} value={core.id}>{core.cable.cable.code} / T{core.tubeNumber} / C{core.coreNumber} / {core.status}</option>)}</select></label>
+          <label className="form-field"><span>Core B *</span><select required value={coreBId} onChange={(event) => setCoreBId(event.target.value)} disabled={!closureId}><option value="">Select core B</option>{availableCores.filter((core) => core.status !== "DAMAGED" && core.spliceId === null).map((core) => <option key={core.id} value={core.id}>{core.cable.cable.code} / T{core.tubeNumber} / C{core.coreNumber} / {core.status}</option>)}</select></label>
+          <label className="form-field"><span>Splice type</span><select value={spliceType} onChange={(event) => setSpliceType(event.target.value)}><option value="FUSION">FUSION</option><option value="MECHANICAL">MECHANICAL</option></select></label>
+          <label className="form-field"><span>Loss (dB)</span><input min="0" step="0.01" type="number" value={lossDb} onChange={(event) => setLossDb(event.target.value)} placeholder="Optional" /></label>
+          <label className="form-field"><span>Tray number</span><input min="1" type="number" value={trayNo} onChange={(event) => setTrayNo(event.target.value)} placeholder="Optional" /></label>
+          <label className="form-field"><span>Note</span><input value={note} onChange={(event) => setNote(event.target.value)} placeholder="Optional field note" /></label>
+          <div className="form-actions form-span"><button className="button button-primary" type="submit" disabled={submitting || !closureId}>{submitting ? "Saving…" : "Create splice"}</button></div>
+        </form>
+      </section>
       <section className="panel inventory-panel">
-        <div className="inventory-toolbar">
-          <div><strong>Core inventory</strong><span> / {visibleCores.length} shown · selected mock records</span></div>
-          <div className="toolbar-controls">
-            <SearchBox value={query} onChange={setQuery} placeholder="Search core or cable..." />
-            <label className="filter-select"><span className="sr-only">Filter by cable</span><select value={cableFilter} onChange={(event) => setCableFilter(event.target.value)}><option>All cables</option>{cables.map((cable) => <option key={cable.id} value={cable.id}>{cable.id}</option>)}</select></label>
-            <label className="filter-select"><span className="sr-only">Filter by allocation</span><select value={allocationFilter} onChange={(event) => setAllocationFilter(event.target.value)}><option>All allocations</option>{allocations.map((status) => <option key={status}>{status}</option>)}</select></label>
-          </div>
-        </div>
-        <div className="table-scroll"><table className="data-table">
-          <thead><tr><th>Cable</th><th>Tube</th><th>Core</th><th>Allocation</th><th>Operational</th><th>Verification</th><th>Recorded links</th><th /></tr></thead>
-          <tbody>{visibleCores.map((core) => {
-            const cable = cables.find((item) => item.id === core.cableId);
-            const spliceCount = coreConnections.filter((item) => item.fromCoreId === core.id || item.toCoreId === core.id).length;
-            const clientCount = clientCoreConnections.filter((item) => item.coreId === core.id).length;
-            return <tr key={core.id} className={`clickable-row${selectedCore === core.id ? " selected-row" : ""}`} onClick={() => setSelectedCore(core.id)}>
-              <td><strong className="table-primary">{core.cableId}</strong><small className="table-secondary">{cable?.name}</small></td><td>Tube {core.tubeNumber}</td><td><span className="core-number">Core {core.coreNumber}</span><small className="table-secondary">{core.id}</small></td>
-              <td><StatusPill status={core.allocationStatus} /></td><td><StatusPill status={core.operationalStatus} /></td><td><StatusPill status={core.verificationStatus} /></td><td>{spliceCount} splice · {clientCount} client</td>
-              <td><button className="table-action" type="button" onClick={(event) => { event.stopPropagation(); setSelectedCore(core.id); }}>Inspect</button></td>
-            </tr>;
-          })}</tbody>
-        </table>{visibleCores.length === 0 && <EmptyState title="No core records found" detail="Change the selected cable, allocation or search term." />}</div>
-        <div className="table-footnote">The core list contains selected demonstration records; summary capacity is illustrative. Matching core numbers do not establish a connection.</div>
+        <div className="inventory-toolbar"><div><strong>{loading ? "Loading splices…" : `${splices.length} splice records`}</strong><span> / returned by the backend</span></div></div>
+        {loading ? <div className="empty-state" role="status">Loading splices…</div> : splices.length === 0 ? <EmptyState title="No splice records" detail="Select a closure and create the first splice." /> : (
+          <div className="table-scroll"><table className="data-table"><thead><tr><th>ID</th><th>Closure</th><th>Core A</th><th>Core B</th><th>Type</th><th>Loss</th><th>Tray</th></tr></thead><tbody>{splices.map((splice) => <tr key={splice.id}><td className="mono">{splice.id}</td><td><strong className="table-primary">{splice.closure.code}</strong></td><td>{splice.coreA.cable.code} / T{splice.coreA.tubeNumber} / C{splice.coreA.coreNumber}</td><td>{splice.coreB.cable.code} / T{splice.coreB.tubeNumber} / C{splice.coreB.coreNumber}</td><td>{splice.spliceType}</td><td>{splice.lossDb ?? "Not recorded"}</td><td>{splice.trayNo ?? "Not recorded"}</td></tr>)}</tbody></table></div>
+        )}
       </section>
-
-      <section className="panel relationship-panel">
-        <div className="section-heading"><div><h2>Explicit relationship records</h2><p>Core-to-core connections are represented independently from cable and closure presence.</p></div><span className="record-count">{coreConnections.length} recorded splice</span></div>
-        {coreConnections.map((connection) => {
-          const from = cores.find((core) => core.id === connection.fromCoreId);
-          const to = cores.find((core) => core.id === connection.toCoreId);
-          const closure = connection.closureId;
-          return <div className="explicit-connection" key={connection.id}>
-            <span className="splice-mark">S</span>
-            <div className="explicit-endpoint"><strong>{from?.cableId} · T{from?.tubeNumber} · C{from?.coreNumber}</strong><small>{from?.id}</small></div>
-            <div className="connection-link-line"><span>{connection.id}</span><i /></div>
-            <div className="explicit-endpoint"><strong>{to?.cableId} · T{to?.tubeNumber} · C{to?.coreNumber}</strong><small>{to?.id}</small></div>
-            <div className="explicit-meta"><span>{closure}</span><StatusPill status={connection.verificationStatus} /></div>
-          </div>;
-        })}
-        <div className="client-links-heading"><strong>Client-to-core associations</strong><span>Recorded separately from core splices</span></div>
-        <div className="association-tags">{clientCoreConnections.map((record) => {
-          const client = clients.find((item) => item.id === record.clientId);
-          return <span className="association-tag" key={record.id}>{client?.name ?? record.clientId}<b>↔</b>{record.coreId}<StatusPill status={record.verificationStatus} /></span>;
-        })}</div>
-      </section>
-      {selected && <section ref={selectedCorePanelRef} className="panel selected-core-panel">
-        <div className="section-heading"><div><h2>Selected core detail</h2><p>{selected.cableId} / Tube {selected.tubeNumber} / Core {selected.coreNumber}</p></div><button className="icon-button" type="button" onClick={() => setSelectedCore(null)} aria-label="Close core detail">×</button></div>
-        <div className="selected-core-details"><div><span>Allocation</span><StatusPill status={selected.allocationStatus} /></div><div><span>Operational</span><StatusPill status={selected.operationalStatus} /></div><div><span>Verification</span><StatusPill status={selected.verificationStatus} /></div><div><span>Assignment note</span><strong>{selected.assignment}</strong></div></div>
-        <div className="drawer-section"><h3>Recorded relationships</h3>
-          {relatedSplices.length === 0 && relatedClients.length === 0 && <div className="unknown-inline">No explicit core or client relationship is recorded for this core.</div>}
-          {relatedSplices.map((record) => <div className="relationship-row" key={record.id}><span className="splice-mark">S</span><div><strong>{record.fromCoreId} ↔ {record.toCoreId}</strong><small>At {record.closureId} · {record.id}</small></div><StatusPill status={record.verificationStatus} /></div>)}
-          {relatedClients.map((record) => <div className="relationship-row" key={record.id}><span className="asset-icon client-icon">CL</span><div><strong>{clients.find((client) => client.id === record.clientId)?.name ?? record.clientId}</strong><small>Explicit client-core association {record.id}</small></div><StatusPill status={record.verificationStatus} /></div>)}
-        </div>
-      </section>}
     </div>
   );
 }

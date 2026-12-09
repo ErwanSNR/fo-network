@@ -19,6 +19,7 @@ export default function LoginPage() {
     setError(null);
     try {
       await login(email, password);
+      window.dispatchEvent(new Event("datacore:session-changed"));
       router.replace("/cables");
       router.refresh();
     } catch (requestError) {
@@ -33,7 +34,7 @@ export default function LoginPage() {
       <PageHeading
         eyebrow="AUTHENTICATION"
         title="Sign in"
-        description="Sign in with a FO Network account to view cable inventory."
+        description="Sign in with your FO Network account to access DATACORE network operations."
       />
       <section className="panel login-panel">
         <form className="form-grid" onSubmit={submit}>

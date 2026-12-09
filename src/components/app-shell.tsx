@@ -1,8 +1,11 @@
 "use client";
 
 import Link from "next/link";
-import { usePathname } from "next/navigation";
-import { useState, type ReactNode } from "react";
+import { usePathname, useRouter } from "next/navigation";
+import { useEffect, useState, type ReactNode } from "react";
+import { ApiError, toApiError } from "@/lib/api/errors";
+import { getCurrentUser, logout } from "@/lib/api/client";
+import type { BackendUser } from "@/lib/api/backend-contract";
 
 const navigation = [
   {
@@ -12,10 +15,12 @@ const navigation = [
   {
     label: "Network infrastructure",
     items: [
+      { label: "Sites", href: "/sites", icon: "closure" },
       { label: "Cables", href: "/cables", icon: "cable" },
       { label: "Closures", href: "/closures", icon: "closure" },
       { label: "Connections", href: "/connections", icon: "core" },
       { label: "Clients", href: "/clients", icon: "clients" },
+      { label: "Circuits", href: "/circuits", icon: "trace" },
     ],
   },
   {
@@ -50,9 +55,11 @@ function Icon({ name }: { name: string }) {
 function currentTitle(pathname: string) {
   if (pathname === "/") return "Dashboard";
   if (pathname.startsWith("/cables")) return "Cable inventory";
+  if (pathname.startsWith("/sites")) return "Site inventory";
   if (pathname.startsWith("/closures")) return "Closure inventory";
   if (pathname.startsWith("/connections")) return "Core connections";
   if (pathname.startsWith("/clients")) return "Client inventory";
+  if (pathname.startsWith("/circuits")) return "Circuit inventory";
   if (pathname.startsWith("/trace")) return "Network tracing";
   if (pathname.startsWith("/topology")) return "Topology workspace";
   if (pathname.startsWith("/settings")) return "Settings";
@@ -61,8 +68,50 @@ function currentTitle(pathname: string) {
 
 export default function AppShell({ children }: { children: ReactNode }) {
   const pathname = usePathname();
+  const router = useRouter();
   const [collapsed, setCollapsed] = useState(false);
   const [notificationsOpen, setNotificationsOpen] = useState(false);
+  const [user, setUser] = useState<BackendUser | null>(null);
+  const [sessionLoading, setSessionLoading] = useState(true);
+  const [sessionError, setSessionError] = useState<string | null>(null);
+  const [loggingOut, setLoggingOut] = useState(false);
+
+  useEffect(() => {
+    function refreshSession() {
+      getCurrentUser()
+        .then((currentUser) => {
+          setSessionError(null);
+          setUser(currentUser);
+        })
+        .catch((error: unknown) => {
+          if (error instanceof ApiError && error.status === 401) {
+            setUser(null);
+            return;
+          }
+          setSessionError(toApiError(error).message);
+        })
+        .finally(() => setSessionLoading(false));
+    }
+
+    refreshSession();
+    window.addEventListener("datacore:session-changed", refreshSession);
+    return () => window.removeEventListener("datacore:session-changed", refreshSession);
+  }, []);
+
+  async function signOut() {
+    setLoggingOut(true);
+    setSessionError(null);
+    try {
+      await logout();
+      setUser(null);
+      router.replace("/login");
+      router.refresh();
+    } catch (error) {
+      setSessionError(toApiError(error).message);
+    } finally {
+      setLoggingOut(false);
+    }
+  }
 
   return (
     <div className={`app-shell${collapsed ? " sidebar-collapsed" : ""}`}>
@@ -95,7 +144,7 @@ export default function AppShell({ children }: { children: ReactNode }) {
         </nav>
         <div className="sidebar-footer">
           <span className="environment-dot" />
-          <div><strong>Mixed data sources</strong><small>Cables use the API; other views are demos</small></div>
+          <div><strong>Live backend integration</strong><small>Writes require a confirmed demo database</small></div>
         </div>
       </aside>
       <div className="main-column">
@@ -107,7 +156,8 @@ export default function AppShell({ children }: { children: ReactNode }) {
             <div className="breadcrumb"><span>Network operations</span><span className="breadcrumb-slash">/</span><strong>{currentTitle(pathname)}</strong></div>
           </div>
           <div className="topbar-right">
-            <span className="preview-chip"><span /> Mixed data</span>
+            {sessionError && <span className="inline-error" role="alert">{sessionError}</span>}
+            <span className="preview-chip"><span /> Live API</span>
             <div className="notification-wrap">
               <button className="icon-button notification-button" type="button" aria-label="Notifications" aria-expanded={notificationsOpen} onClick={() => setNotificationsOpen((value) => !value)}>
                 <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.7"><path d="M18 9a6 6 0 0 0-12 0c0 7-3 7-3 9h18c0-2-3-2-3-9" /><path d="M10 21h4" /></svg>
@@ -115,8 +165,19 @@ export default function AppShell({ children }: { children: ReactNode }) {
               </button>
               {notificationsOpen && <div className="notification-popover"><strong>Notifications</strong><p>No new system alerts.</p><small>Demo workspace</small></div>}
             </div>
-            <span className="user-avatar" aria-hidden="true">DC</span>
-            <span className="user-name">DATACORE workspace<small>API-backed cables · demo elsewhere</small></span>
+            {sessionLoading ? (
+              <span className="user-name" role="status">Checking session…</span>
+            ) : user ? (
+              <>
+                <span className="user-avatar" aria-hidden="true">{user.name.slice(0, 2).toUpperCase()}</span>
+                <span className="user-name">{user.name}<small>{user.role}</small></span>
+                <button className="button button-secondary" type="button" onClick={signOut} disabled={loggingOut}>
+                  {loggingOut ? "Signing out…" : "Sign out"}
+                </button>
+              </>
+            ) : (
+              <Link className="button button-primary" href="/login">Sign in</Link>
+            )}
           </div>
         </header>
         <main className="page-content">{children}</main>

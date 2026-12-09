@@ -11,5 +11,5 @@ export function shouldStartTopologyPan(target: EventTarget | null): boolean {
     return true;
   }
 
-  return target.closest("[data-topology-node]") === null;
+  return target.closest("[data-topology-node], [data-topology-edge]") === null;
 }
