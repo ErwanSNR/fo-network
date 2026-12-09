@@ -18,6 +18,7 @@ import {
   ApiBearerAuth,
   ApiBody,
   ApiConsumes,
+  ApiOperation,
   ApiQuery,
   ApiTags,
 } from '@nestjs/swagger';
@@ -87,6 +88,11 @@ export class SplicesController {
     FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }),
   )
   @ResponseMessage('Import splicing selesai')
+  @ApiOperation({
+    summary: 'Import splice dari CSV',
+    description:
+      'Kolom wajib: closure_code, cable_a, tube_a, core_a, cable_b, tube_b, core_b. Kolom opsional: splice_type, loss_db, tray_no, note. Semua baris divalidasi dulu: kalau ada satu yang salah, tidak ada yang disimpan. Pakai dryRun=true untuk hanya mengecek file.',
+  })
   importCsv(
     @UploadedFile() file: UploadedCsv | undefined,
     @Query('dryRun') dryRun?: string,
