@@ -1,5 +1,13 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
-import { IsInt, IsNotEmpty, IsNumber, IsOptional, IsString, Max, Min } from 'class-validator';
+import {
+  IsInt,
+  IsNotEmpty,
+  IsNumber,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+} from 'class-validator';
 
 export class CreateClosureDto {
   @ApiProperty({ example: 'CL-001' })
@@ -12,7 +20,10 @@ export class CreateClosureDto {
   @IsNotEmpty()
   name!: string;
 
-  @ApiPropertyOptional({ example: 1, description: 'Isi jika closure berada di dalam sebuah site' })
+  @ApiPropertyOptional({
+    example: 1,
+    description: 'Isi jika closure berada di dalam sebuah site',
+  })
   @IsOptional()
   @IsInt()
   siteId?: number;

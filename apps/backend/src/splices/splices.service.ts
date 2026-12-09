@@ -1,11 +1,17 @@
-import { BadRequestException, Injectable, NotFoundException } from '@nestjs/common';
+import {
+  BadRequestException,
+  Injectable,
+  NotFoundException,
+} from '@nestjs/common';
 import { Prisma } from '@prisma/client';
 import { PrismaService } from '../prisma/prisma.service';
 import { CreateSpliceDto } from './dto/create-splice.dto';
 import { UpdateSpliceDto } from './dto/update-splice.dto';
 
 const CORE_INCLUDE = {
-  tube: { include: { cable: { select: { id: true, code: true, name: true } } } },
+  tube: {
+    include: { cable: { select: { id: true, code: true, name: true } } },
+  },
 } satisfies Prisma.CoreInclude;
 
 const SPLICE_INCLUDE = {
@@ -14,7 +20,9 @@ const SPLICE_INCLUDE = {
   coreB: { include: CORE_INCLUDE },
 } satisfies Prisma.SpliceInclude;
 
-type SpliceWithRelations = Prisma.SpliceGetPayload<{ include: typeof SPLICE_INCLUDE }>;
+type SpliceWithRelations = Prisma.SpliceGetPayload<{
+  include: typeof SPLICE_INCLUDE;
+}>;
 
 @Injectable()
 export class SplicesService {
@@ -49,7 +57,8 @@ export class SplicesService {
   private parseOptionalInt(name: string, value?: string) {
     if (value === undefined || value === '') return undefined;
     const n = Number(value);
-    if (!Number.isInteger(n)) throw new BadRequestException(`${name} harus berupa angka bulat`);
+    if (!Number.isInteger(n))
+      throw new BadRequestException(`${name} harus berupa angka bulat`);
     return n;
   }
 
@@ -75,7 +84,8 @@ export class SplicesService {
       where: { id },
       include: SPLICE_INCLUDE,
     });
-    if (!splice) throw new NotFoundException(`Splice dengan ID ${id} tidak ditemukan`);
+    if (!splice)
+      throw new NotFoundException(`Splice dengan ID ${id} tidak ditemukan`);
     return this.toView(splice);
   }
 
@@ -84,8 +94,13 @@ export class SplicesService {
       throw new BadRequestException('Core A dan core B tidak boleh sama');
     }
 
-    const closure = await this.prisma.closure.findUnique({ where: { id: dto.closureId } });
-    if (!closure) throw new NotFoundException(`Closure ID ${dto.closureId} tidak ditemukan`);
+    const closure = await this.prisma.closure.findUnique({
+      where: { id: dto.closureId },
+    });
+    if (!closure)
+      throw new NotFoundException(
+        `Closure ID ${dto.closureId} tidak ditemukan`,
+      );
 
     const cores = await this.prisma.core.findMany({
       where: { id: { in: [dto.coreAId, dto.coreBId] } },
@@ -97,7 +112,10 @@ export class SplicesService {
       ['B', dto.coreBId],
     ] as const) {
       const core = cores.find((c) => c.id === coreId);
-      if (!core) throw new NotFoundException(`Core ${label} (ID ${coreId}) tidak ditemukan`);
+      if (!core)
+        throw new NotFoundException(
+          `Core ${label} (ID ${coreId}) tidak ditemukan`,
+        );
 
       const cable = core.tube.cable;
       const name = `${cable.code} / tube ${core.tube.tubeNumber} / core ${core.coreNumber}`;
@@ -108,7 +126,9 @@ export class SplicesService {
         );
       }
       if (core.status === 'DAMAGED') {
-        throw new BadRequestException(`Core ${label} (${name}) berstatus DAMAGED`);
+        throw new BadRequestException(
+          `Core ${label} (${name}) berstatus DAMAGED`,
+        );
       }
     }
 
@@ -130,7 +150,10 @@ export class SplicesService {
     // updateMany dulu supaya status core di response sudah USED
     const [, splice] = await this.prisma.$transaction([
       this.prisma.core.updateMany({
-        where: { id: { in: [dto.coreAId, dto.coreBId] }, status: { in: ['FREE', 'RESERVED'] } },
+        where: {
+          id: { in: [dto.coreAId, dto.coreBId] },
+          status: { in: ['FREE', 'RESERVED'] },
+        },
         data: { status: 'USED' },
       }),
       this.prisma.splice.create({
@@ -169,7 +192,8 @@ export class SplicesService {
 
   async remove(id: number) {
     const splice = await this.prisma.splice.findUnique({ where: { id } });
-    if (!splice) throw new NotFoundException(`Splice dengan ID ${id} tidak ditemukan`);
+    if (!splice)
+      throw new NotFoundException(`Splice dengan ID ${id} tidak ditemukan`);
 
     await this.prisma.$transaction(async (tx) => {
       await tx.splice.delete({ where: { id } });
@@ -212,7 +236,8 @@ export class SplicesService {
         },
       },
     });
-    if (!closure) throw new NotFoundException(`Closure ID ${closureId} tidak ditemukan`);
+    if (!closure)
+      throw new NotFoundException(`Closure ID ${closureId} tidak ditemukan`);
 
     const splices = await this.prisma.splice.findMany({
       where: { closureId },

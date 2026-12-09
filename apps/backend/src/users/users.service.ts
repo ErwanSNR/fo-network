@@ -1,4 +1,9 @@
-import { Injectable, Logger, NotFoundException, OnModuleInit } from '@nestjs/common';
+import {
+  Injectable,
+  Logger,
+  NotFoundException,
+  OnModuleInit,
+} from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as bcrypt from 'bcrypt';
 import { PrismaService } from '../prisma/prisma.service';
@@ -23,13 +28,17 @@ export class UsersService implements OnModuleInit {
 
   // Buat admin pertama dari .env kalau belum ada admin sama sekali
   async onModuleInit() {
-    const adminCount = await this.prisma.appUser.count({ where: { role: 'ADMIN' } });
+    const adminCount = await this.prisma.appUser.count({
+      where: { role: 'ADMIN' },
+    });
     if (adminCount > 0) return;
 
     const email = this.config.get<string>('ADMIN_EMAIL');
     const password = this.config.get<string>('ADMIN_PASSWORD');
     if (!email || !password) {
-      this.logger.warn('Belum ada admin dan ADMIN_EMAIL/ADMIN_PASSWORD belum diisi di .env');
+      this.logger.warn(
+        'Belum ada admin dan ADMIN_EMAIL/ADMIN_PASSWORD belum diisi di .env',
+      );
       return;
     }
 
@@ -57,7 +66,10 @@ export class UsersService implements OnModuleInit {
   }
 
   findAll() {
-    return this.prisma.appUser.findMany({ select: SAFE_SELECT, orderBy: { id: 'asc' } });
+    return this.prisma.appUser.findMany({
+      select: SAFE_SELECT,
+      orderBy: { id: 'asc' },
+    });
   }
 
   async remove(id: number) {

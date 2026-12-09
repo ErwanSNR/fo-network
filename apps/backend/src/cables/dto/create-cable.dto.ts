@@ -1,12 +1,24 @@
 import { ApiProperty, ApiPropertyOptional } from '@nestjs/swagger';
 import { Type } from 'class-transformer';
 import {
-  IsDateString, IsDefined, IsEnum, IsInt, IsNotEmpty, IsOptional, IsString, Max, Min, ValidateNested,
+  IsDateString,
+  IsDefined,
+  IsEnum,
+  IsInt,
+  IsNotEmpty,
+  IsOptional,
+  IsString,
+  Max,
+  Min,
+  ValidateNested,
 } from 'class-validator';
 import { CableType } from '@prisma/client';
 
 export class CableEndDto {
-  @ApiPropertyOptional({ example: 1, description: 'Isi salah satu: siteId ATAU closureId' })
+  @ApiPropertyOptional({
+    example: 1,
+    description: 'Isi salah satu: siteId ATAU closureId',
+  })
   @IsOptional()
   @IsInt()
   siteId?: number;

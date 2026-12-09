@@ -9,13 +9,19 @@ export class ClosuresService {
 
   private async ensureSite(siteId: number) {
     const site = await this.prisma.site.findUnique({ where: { id: siteId } });
-    if (!site) throw new NotFoundException(`Site dengan ID ${siteId} tidak ditemukan`);
+    if (!site)
+      throw new NotFoundException(`Site dengan ID ${siteId} tidak ditemukan`);
   }
 
   findAll(search?: string) {
     return this.prisma.closure.findMany({
       where: search
-        ? { OR: [{ code: { contains: search } }, { name: { contains: search } }] }
+        ? {
+            OR: [
+              { code: { contains: search } },
+              { name: { contains: search } },
+            ],
+          }
         : {},
       include: {
         site: { select: { id: true, name: true } },
@@ -31,12 +37,17 @@ export class ClosuresService {
       include: {
         site: { select: { id: true, name: true, type: true } },
         cableEnds: {
-          include: { cable: { select: { id: true, code: true, name: true, coreCount: true } } },
+          include: {
+            cable: {
+              select: { id: true, code: true, name: true, coreCount: true },
+            },
+          },
         },
         _count: { select: { splices: true } },
       },
     });
-    if (!closure) throw new NotFoundException(`Closure dengan ID ${id} tidak ditemukan`);
+    if (!closure)
+      throw new NotFoundException(`Closure dengan ID ${id} tidak ditemukan`);
     return closure;
   }
 

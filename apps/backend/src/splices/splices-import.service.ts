@@ -6,7 +6,13 @@ import { PrismaService } from '../prisma/prisma.service';
 const MAX_IMPORT_ROWS = 2000;
 const MAX_ERRORS_RETURNED = 100;
 const REQUIRED_COLUMNS = [
-  'closure_code', 'cable_a', 'tube_a', 'core_a', 'cable_b', 'tube_b', 'core_b',
+  'closure_code',
+  'cable_a',
+  'tube_a',
+  'core_a',
+  'cable_b',
+  'tube_b',
+  'core_b',
 ];
 
 type Row = Record<string, string | undefined>;
@@ -25,23 +31,30 @@ export class SplicesImportService {
     let records: Row[];
     try {
       records = parse(buffer, {
-        columns: (header: string[]) => header.map((h) => h.trim().toLowerCase()),
+        columns: (header: string[]) =>
+          header.map((h) => h.trim().toLowerCase()),
         skip_empty_lines: true,
         trim: true,
         bom: true,
         delimiter: [',', ';'], // Excel versi Indonesia biasanya menyimpan CSV dengan titik koma
       });
     } catch (e) {
-      throw new BadRequestException(`File CSV tidak bisa dibaca: ${(e as Error).message}`);
+      throw new BadRequestException(
+        `File CSV tidak bisa dibaca: ${(e as Error).message}`,
+      );
     }
 
     if (records.length === 0) throw new BadRequestException('File CSV kosong');
     if (records.length > MAX_IMPORT_ROWS) {
-      throw new BadRequestException(`Maksimal ${MAX_IMPORT_ROWS} baris per import`);
+      throw new BadRequestException(
+        `Maksimal ${MAX_IMPORT_ROWS} baris per import`,
+      );
     }
     const missing = REQUIRED_COLUMNS.filter((c) => !(c in records[0]));
     if (missing.length > 0) {
-      throw new BadRequestException(`Kolom wajib tidak ditemukan: ${missing.join(', ')}`);
+      throw new BadRequestException(
+        `Kolom wajib tidak ditemukan: ${missing.join(', ')}`,
+      );
     }
 
     // Ambil semua data yang dibutuhkan sekali saja, supaya tidak query per baris
@@ -87,9 +100,21 @@ export class SplicesImportService {
       const closure = closureByCode.get(r.closure_code ?? '');
       if (!closure) return fail(`Closure "${r.closure_code}" tidak ditemukan`);
 
-      const sides: { cableCode: string; tube: number | null; core: number | null }[] = [
-        { cableCode: r.cable_a ?? '', tube: this.toInt(r.tube_a), core: this.toInt(r.core_a) },
-        { cableCode: r.cable_b ?? '', tube: this.toInt(r.tube_b), core: this.toInt(r.core_b) },
+      const sides: {
+        cableCode: string;
+        tube: number | null;
+        core: number | null;
+      }[] = [
+        {
+          cableCode: r.cable_a ?? '',
+          tube: this.toInt(r.tube_a),
+          core: this.toInt(r.core_a),
+        },
+        {
+          cableCode: r.cable_b ?? '',
+          tube: this.toInt(r.tube_b),
+          core: this.toInt(r.core_b),
+        },
       ];
 
       const resolved: { id: number; label: string }[] = [];
@@ -97,17 +122,22 @@ export class SplicesImportService {
         const cable = cableByCode.get(side.cableCode);
         if (!cable) return fail(`Kabel "${side.cableCode}" tidak ditemukan`);
         if (side.tube === null || side.core === null) {
-          return fail(`Nomor tube/core untuk kabel ${side.cableCode} harus berupa angka`);
+          return fail(
+            `Nomor tube/core untuk kabel ${side.cableCode} harus berupa angka`,
+          );
         }
         if (!cable.ends.some((e) => e.closureId === closure.id)) {
-          return fail(`Kabel ${cable.code} tidak berujung di closure ${closure.code}`);
+          return fail(
+            `Kabel ${cable.code} tidak berujung di closure ${closure.code}`,
+          );
         }
         const core = cable.tubes
           .find((t) => t.tubeNumber === side.tube)
           ?.cores.find((c) => c.coreNumber === side.core);
         const label = `${cable.code} / tube ${side.tube} / core ${side.core}`;
         if (!core) return fail(`Core tidak ditemukan: ${label}`);
-        if (core.status === 'DAMAGED') return fail(`Core ${label} berstatus DAMAGED`);
+        if (core.status === 'DAMAGED')
+          return fail(`Core ${label} berstatus DAMAGED`);
         resolved.push({ id: core.id, label });
       }
 
@@ -117,25 +147,31 @@ export class SplicesImportService {
       const used = usedInClosure.get(closure.id) ?? new Set<number>();
       for (const c of resolved) {
         if (used.has(c.id)) {
-          return fail(`Core ${c.label} sudah punya sambungan di closure ${closure.code}`);
+          return fail(
+            `Core ${c.label} sudah punya sambungan di closure ${closure.code}`,
+          );
         }
       }
 
       const typeRaw = (r.splice_type || 'FUSION').toUpperCase();
       if (!Object.values(SpliceType).includes(typeRaw as SpliceType)) {
-        return fail(`splice_type "${r.splice_type}" tidak valid (FUSION atau MECHANICAL)`);
+        return fail(
+          `splice_type "${r.splice_type}" tidak valid (FUSION atau MECHANICAL)`,
+        );
       }
 
       let lossDb: number | undefined;
       if (r.loss_db && r.loss_db.trim() !== '') {
         lossDb = Number(r.loss_db.replace(',', '.'));
-        if (Number.isNaN(lossDb) || lossDb < 0) return fail(`loss_db "${r.loss_db}" tidak valid`);
+        if (Number.isNaN(lossDb) || lossDb < 0)
+          return fail(`loss_db "${r.loss_db}" tidak valid`);
       }
 
       let trayNo: number | undefined;
       if (r.tray_no && r.tray_no.trim() !== '') {
         const t = this.toInt(r.tray_no);
-        if (t === null || t < 1) return fail(`tray_no "${r.tray_no}" tidak valid`);
+        if (t === null || t < 1)
+          return fail(`tray_no "${r.tray_no}" tidak valid`);
         trayNo = t;
       }
 
@@ -164,13 +200,20 @@ export class SplicesImportService {
     }
 
     if (dryRun) {
-      return { dryRun: true, totalRows: records.length, validRows: toCreate.length };
+      return {
+        dryRun: true,
+        totalRows: records.length,
+        validRows: toCreate.length,
+      };
     }
 
     await this.prisma.$transaction([
       this.prisma.splice.createMany({ data: toCreate }),
       this.prisma.core.updateMany({
-        where: { id: { in: [...coreIds] }, status: { in: ['FREE', 'RESERVED'] } },
+        where: {
+          id: { in: [...coreIds] },
+          status: { in: ['FREE', 'RESERVED'] },
+        },
         data: { status: 'USED' },
       }),
     ]);

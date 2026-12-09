@@ -1,0 +1,134 @@
+generator client {
+  provider = "prisma-client"
+  output   = "../src/generated/prisma"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+model Cable {
+  id              String         @id @default(uuid()) @db.Uuid
+  assetIdentifier String?
+  displayName     String?
+  cableType       String?
+  fiberCapacity   Int?
+  createdAt       DateTime       @default(now()) @db.Timestamptz(6)
+  updatedAt       DateTime       @updatedAt @db.Timestamptz(6)
+  tubes           Tube[]
+  closureCables   ClosureCable[]
+}
+
+model Tube {
+  id             String   @id @default(uuid()) @db.Uuid
+  cableId        String   @db.Uuid
+  tubeIdentifier String?
+  colorCode      String?
+  createdAt      DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt      DateTime @updatedAt @db.Timestamptz(6)
+  cable          Cable    @relation(fields: [cableId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cores          Core[]
+
+  @@index([cableId])
+}
+
+model Core {
+  id                  String               @id @default(uuid()) @db.Uuid
+  tubeId              String               @db.Uuid
+  coreIdentifier      String?
+  allocationStatus    String?
+  operationalStatus   String?
+  createdAt           DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime             @updatedAt @db.Timestamptz(6)
+  tube                Tube                 @relation(fields: [tubeId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  connectionEndpoints ConnectionEndpoint[]
+  clientConnections   ClientConnection[]
+
+  @@index([tubeId])
+}
+
+model Closure {
+  id                  String             @id @default(uuid()) @db.Uuid
+  closureIdentifier   String?
+  displayName         String?
+  locationDescription String?
+  createdAt           DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt           DateTime           @updatedAt @db.Timestamptz(6)
+  closureCables       ClosureCable[]
+  spliceConnections   SpliceConnection[]
+}
+
+model ClosureCable {
+  id                      String   @id @default(uuid()) @db.Uuid
+  closureId               String   @db.Uuid
+  cableId                 String   @db.Uuid
+  segmentOrEntryReference String?
+  entryPosition           String?
+  exitPosition            String?
+  createdAt               DateTime @default(now()) @db.Timestamptz(6)
+  updatedAt               DateTime @updatedAt @db.Timestamptz(6)
+  closure                 Closure  @relation(fields: [closureId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  cable                   Cable    @relation(fields: [cableId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([closureId])
+  @@index([cableId])
+}
+
+model SpliceConnection {
+  id                 String               @id @default(uuid()) @db.Uuid
+  closureId          String?              @db.Uuid
+  condition          String
+  operationalStatus  String?
+  verificationStatus String?
+  sourceOrEvidence   String?
+  recordedAt         DateTime?            @db.Timestamptz(6)
+  verifiedAt         DateTime?            @db.Timestamptz(6)
+  notes              String?
+  createdAt          DateTime             @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime             @updatedAt @db.Timestamptz(6)
+  closure            Closure?             @relation(fields: [closureId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  endpoints          ConnectionEndpoint[]
+
+  @@index([closureId])
+}
+
+model ConnectionEndpoint {
+  id                 String           @id @default(uuid()) @db.Uuid
+  spliceConnectionId String           @db.Uuid
+  coreId             String           @db.Uuid
+  endpointRole       String?
+  createdAt          DateTime         @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime         @updatedAt @db.Timestamptz(6)
+  spliceConnection   SpliceConnection @relation(fields: [spliceConnectionId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  core               Core             @relation(fields: [coreId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([spliceConnectionId])
+  @@index([coreId])
+}
+
+model Client {
+  id               String             @id @default(uuid()) @db.Uuid
+  clientIdentifier String?
+  displayName      String?
+  createdAt        DateTime           @default(now()) @db.Timestamptz(6)
+  updatedAt        DateTime           @updatedAt @db.Timestamptz(6)
+  connections      ClientConnection[]
+}
+
+model ClientConnection {
+  id                 String    @id @default(uuid()) @db.Uuid
+  clientId           String    @db.Uuid
+  coreId             String    @db.Uuid
+  serviceOrPathRole  String?
+  verificationStatus String?
+  sourceOrEvidence   String?
+  validFrom          DateTime? @db.Timestamptz(6)
+  validTo            DateTime? @db.Timestamptz(6)
+  createdAt          DateTime  @default(now()) @db.Timestamptz(6)
+  updatedAt          DateTime  @updatedAt @db.Timestamptz(6)
+  client             Client    @relation(fields: [clientId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+  core               Core      @relation(fields: [coreId], references: [id], onDelete: Restrict, onUpdate: Restrict)
+
+  @@index([clientId])
+  @@index([coreId])
+}

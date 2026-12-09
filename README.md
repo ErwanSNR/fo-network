@@ -1,36 +1,79 @@
-This is a [Next.js](https://nextjs.org) project bootstrapped with [`create-next-app`](https://nextjs.org/docs/app/api-reference/cli/create-next-app).
+# DATACORE
 
-## Getting Started
+DATACORE is a demonstration frontend for an internal fiber-optic network management system for PT Aplikanusa Lintasarta. It includes inventory, relationship, topology, and tracing screens backed by fictional local records. It contains no production network data and is not connected to a backend.
 
-First, run the development server:
+## Requirements
 
-```bash
+- Node.js 20.19+, 22.12+, or 24.0+ (supported by the installed Prisma 7.10.1 package)
+- npm
+- PostgreSQL for future database-backed work
+
+## Getting started
+
+```powershell
+npm ci
 npm run dev
-# or
-yarn dev
-# or
-pnpm dev
-# or
-bun dev
 ```
 
-Open [http://localhost:3000](http://localhost:3000) with your browser to see the result.
+Open [http://localhost:3000](http://localhost:3000).
 
-You can start editing the page by modifying `app/page.tsx`. The page auto-updates as you edit the file.
+The demonstration UI does not require an `.env` file or database connection. All displayed network records are local fixtures.
 
-This project uses [`next/font`](https://nextjs.org/docs/app/building-your-application/optimizing/fonts) to automatically optimize and load [Geist](https://vercel.com/font), a new font family for Vercel.
+## NestJS backend
 
-## Learn More
+The separate NestJS application is under `apps/backend/`; it has its own `package.json`, lockfile, dependencies, and MySQL Prisma schema. Its API is not yet connected to the frontend, which continues to use mock data.
 
-To learn more about Next.js, take a look at the following resources:
+From `apps/backend/`, install the locked dependencies with `npm ci`, configure an authorized development MySQL `DATABASE_URL` and `JWT_SECRET` through a protected local environment, then run:
 
-- [Next.js Documentation](https://nextjs.org/docs) - learn about Next.js features and API.
-- [Learn Next.js](https://nextjs.org/learn) - an interactive Next.js tutorial.
+```powershell
+$env:PORT = "3001"
+npm run start:dev
+```
 
-You can check out [the Next.js GitHub repository](https://github.com/vercel/next.js) - your feedback and contributions are welcome!
+Port 3001 avoids the frontend's default port 3000. No backend dependencies or database migrations are run as part of the frontend setup.
 
-## Deploy on Vercel
+## Database tooling
 
-The easiest way to deploy your Next.js app is to use the [Vercel Platform](https://vercel.com/new?utm_medium=default-template&filter=next.js&utm_source=create-next-app&utm_campaign=create-next-app-readme) from the creators of Next.js.
+Prisma is configured for PostgreSQL, but the schema is provisional and the UI does not use it. `.env.example` contains a placeholder `DATABASE_URL`; replace it only with an authorized PostgreSQL URL when database-backed work is approved. `.env` is ignored by Git; never commit credentials. Prisma client generation does not connect to a database. Migrations and operational tables remain deferred until the network relationships are confirmed.
 
-Check out our [Next.js deployment documentation](https://nextjs.org/docs/app/building-your-application/deploying) for more details.
+## Validation
+
+```powershell
+npm test
+npm run lint
+npm run typecheck
+npm run build
+```
+
+## Project layout
+
+```text
+apps/backend/           Separate NestJS API; MySQL schema and dependencies
+src/
+  app/                 App Router routes and layout
+  components/          Application shell and shared UI
+  features/            Dashboard, inventory, network, and settings screens
+  lib/api/             Shared API helpers (no resource route handlers yet)
+  lib/db/              Provisional Prisma client
+  mocks/               Fictional frontend demonstration records
+  schemas/             Shared Zod validation schemas
+  types/               Shared TypeScript types
+prisma/                 Provisional PostgreSQL schema
+docs/                   Project and domain documentation
+```
+
+Feature-specific validation schemas live with their feature. The inventory, topology, and tracing screens currently demonstrate local mock behavior; the API helpers and Prisma setup are foundations, not completed backend features.
+
+## Database preparation
+
+Prisma ORM 7 is configured for PostgreSQL. Provisional models and Zod schemas are implemented, but no database is configured and no migration has been applied. Run `npm run db:generate` after changing the Prisma schema. Review [docs/DATABASE_DESIGN.md](./docs/DATABASE_DESIGN.md), [docs/DATABASE_APPROVAL_CHECKLIST.md](./docs/DATABASE_APPROVAL_CHECKLIST.md), and [docs/OPEN_QUESTIONS.md](./docs/OPEN_QUESTIONS.md) before applying a migration or building database-backed features.
+
+## Documentation
+
+- [Project overview](./docs/PROJECT_OVERVIEW.md)
+- [Requirements](./docs/REQUIREMENTS.md)
+- [System architecture](./docs/SYSTEM_ARCHITECTURE.md)
+- [Open questions](./docs/OPEN_QUESTIONS.md)
+- [Monorepo migration audit](./docs/MONOREPO_MIGRATION_AUDIT.md)
+- [Frontend/backend compatibility](./docs/FRONTEND_BACKEND_COMPATIBILITY.md)
+- [Monorepo migration plan](./docs/MONOREPO_MIGRATION_PLAN.md)

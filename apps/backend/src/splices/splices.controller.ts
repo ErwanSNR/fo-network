@@ -14,7 +14,13 @@ import {
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiQuery, ApiTags } from '@nestjs/swagger';
+import {
+  ApiBearerAuth,
+  ApiBody,
+  ApiConsumes,
+  ApiQuery,
+  ApiTags,
+} from '@nestjs/swagger';
 import { SplicesService } from './splices.service';
 import { SplicesImportService } from './splices-import.service';
 import { CreateSpliceDto } from './dto/create-splice.dto';
@@ -44,7 +50,10 @@ export class SplicesController {
   @ApiQuery({ name: 'closureId', required: false })
   @ApiQuery({ name: 'coreId', required: false })
   @ResponseMessage('Daftar splice berhasil diambil')
-  findAll(@Query('closureId') closureId?: string, @Query('coreId') coreId?: string) {
+  findAll(
+    @Query('closureId') closureId?: string,
+    @Query('coreId') coreId?: string,
+  ) {
     return this.splicesService.findAll(closureId, coreId);
   }
 
@@ -64,17 +73,28 @@ export class SplicesController {
   @Roles('ADMIN', 'EDITOR')
   @ApiConsumes('multipart/form-data')
   @ApiBody({
-    schema: { type: 'object', properties: { file: { type: 'string', format: 'binary' } } },
+    schema: {
+      type: 'object',
+      properties: { file: { type: 'string', format: 'binary' } },
+    },
   })
   @ApiQuery({
     name: 'dryRun',
     required: false,
     description: 'true = hanya validasi file, tidak menyimpan apa pun',
   })
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }))
+  @UseInterceptors(
+    FileInterceptor('file', { limits: { fileSize: 2 * 1024 * 1024 } }),
+  )
   @ResponseMessage('Import splicing selesai')
-  importCsv(@UploadedFile() file: UploadedCsv | undefined, @Query('dryRun') dryRun?: string) {
-    if (!file) throw new BadRequestException('File CSV wajib diunggah (nama field: file)');
+  importCsv(
+    @UploadedFile() file: UploadedCsv | undefined,
+    @Query('dryRun') dryRun?: string,
+  ) {
+    if (!file)
+      throw new BadRequestException(
+        'File CSV wajib diunggah (nama field: file)',
+      );
     if (!file.originalname.toLowerCase().endsWith('.csv')) {
       throw new BadRequestException('Format file harus .csv');
     }
