@@ -18,7 +18,7 @@ enum SiteType {
   ODC
   ODP
   BUILDING
-  OTHER
+  CUSTOMER
 }
 
 enum CableType {
