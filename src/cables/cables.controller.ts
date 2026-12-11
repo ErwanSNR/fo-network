@@ -1,7 +1,7 @@
 import {
   Body, Controller, Delete, Get, Param, ParseIntPipe, Patch, Post, Query, UseGuards,
 } from '@nestjs/common';
-import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
+import { ApiBearerAuth, ApiTags,ApiQuery } from '@nestjs/swagger';
 import { CablesService } from './cables.service';
 import { CreateCableDto } from './dto/create-cable.dto';
 import { UpdateCableDto } from './dto/update-cable.dto';
@@ -18,10 +18,17 @@ import { ResponseMessage } from '../common/decorators/response-message.decorator
 export class CablesController {
   constructor(private readonly cablesService: CablesService) {}
 
-  @Get()
+   @Get()
+  @ApiQuery({ name: 'search', required: false })
+  @ApiQuery({ name: 'closureId', required: false, description: 'Hanya kabel yang berujung di closure ini' })
+  @ApiQuery({ name: 'siteId', required: false, description: 'Hanya kabel yang berujung di site ini' })
   @ResponseMessage('Daftar kabel berhasil diambil')
-  findAll(@Query('search') search?: string) {
-    return this.cablesService.findAll(search);
+  findAll(
+    @Query('search') search?: string,
+    @Query('closureId') closureId?: string,
+    @Query('siteId') siteId?: string,
+  ) {
+    return this.cablesService.findAll(search, closureId, siteId);
   }
 
   @Get(':id')

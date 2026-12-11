@@ -2,6 +2,7 @@ import { BadRequestException, Injectable, NotFoundException } from '@nestjs/comm
 import { PrismaService } from '../prisma/prisma.service';
 import { NetworkGraph, TracePath } from './network-graph';
 import { TraceImpactQueryDto, TraceSitesQueryDto } from './dto/trace-query.dto';
+import { describePath } from './path-description';
 
 @Injectable()
 export class TraceService {
@@ -70,7 +71,7 @@ export class TraceService {
       to,
       totalPaths: filtered.length,
       returnedPaths: Math.min(filtered.length, limit),
-      paths: filtered.slice(0, limit),
+          paths: filtered.slice(0, limit).map((p) => ({ ...p, ...describePath(p) })),
       // Core lain dari site asal yang berakhir di tempat lain (membantu menemukan sambungan yang putus)
       otherOutcomes: others,
     };
@@ -96,7 +97,7 @@ export class TraceService {
     const graph = await this.loadGraph();
     const path = graph.tracePath(coreId);
     if (!path) throw new NotFoundException(`Core dengan ID ${coreId} tidak ditemukan`);
-    return path;
+    return { ...path, ...describePath(path) };
   }
 
   // Analisis dampak: jalur dan client apa saja yang terkena kalau satu titik terganggu
@@ -173,12 +174,16 @@ export class TraceService {
       },
       sites,
       circuits,
-      paths: paths.map((p) => ({
-        start: p.start,
-        end: p.end,
-        summary: p.summary,
-        ...(q.detail ? { hops: p.hops } : {}),
-      })),
+       paths: paths.map((p) => {
+        const d = describePath(p);
+        return {
+          start: p.start,
+          end: p.end,
+          headline: d.headline,
+          summary: p.summary,
+          ...(q.detail ? { steps: d.steps, hops: p.hops } : {}),
+        };
+      }),
     };
   }
 }
